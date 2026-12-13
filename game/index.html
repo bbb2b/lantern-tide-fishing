@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Tide — a dusk fishing game</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="stage">
+  <section id="pond-wrap">
+    <canvas id="pond" width="920" height="720" aria-label="Lantern Tide fishing pond"></canvas>
+    <div id="banner" class="hidden"></div>
+    <div id="catch-card" class="hidden"></div>
+    <div id="help" class="hidden">
+      <h2>How to fish Lantern Tide</h2>
+      <p><b>Aim</b> with the mouse. <b>Hold</b> mouse or Space to charge the cast, <b>release</b> to throw.</p>
+      <p>Watch the bobber: small rings are nibbles. When it plunges and <b>!</b> flashes, click or press Space to hook.</p>
+      <p>Reeling: <b>hold</b> to reel, release to give line. Keep tension in the green band.
+         Lean with <b>A / D</b> against the fish's run (the arrow). Red tension snaps the line; slack lets it shake free.</p>
+      <p>Keys <b>1 2 3</b> change spot, <b>B</b> cycles bait, <b>L</b> toggles the log, <b>M</b> mutes, <b>H</b> closes this help.</p>
+      <p>Spots, weather and the hour change which fish bite. Sell the day's catch, then upgrade rod, reel and line.</p>
+      <button id="help-close" type="button">Back to the water</button>
+    </div>
+  </section>
+  <aside id="panel">
+    <header id="title-block">
+      <h1>Lantern Tide</h1>
+      <p id="subtitle">one dock, three spots, a whole dusk of fish</p>
+    </header>
+    <section id="hud" aria-label="Day status">
+      <div class="hud-cell"><span class="hud-label">Day</span><strong id="hud-day">1</strong></div>
+      <div class="hud-cell"><span class="hud-label">Hour</span><strong id="hud-hour">Dusk</strong></div>
+      <div class="hud-cell"><span class="hud-label">Weather</span><strong id="hud-weather">Clear</strong></div>
+      <div class="hud-cell"><span class="hud-label">Coins</span><strong id="hud-coins">40</strong></div>
+      <div class="hud-cell wide"><span class="hud-label">Caught today</span><strong id="hud-caught">0 fish · 0 coins of fish</strong></div>
+      <div class="hud-cell wide"><span class="hud-label">Day quest</span><strong id="hud-quest">Catch 5 fish</strong></div>
+    </section>
+    <section id="spots" aria-label="Fishing spots">
+      <h2>Spot</h2>
+      <div class="row" id="spot-row"></div>
+      <p id="spot-note"></p>
+    </section>
+    <section id="tackle" aria-label="Tackle">
+      <h2>Tackle</h2>
+      <div class="row" id="bait-row"></div>
+      <p id="gear-note"></p>
+    </section>
+    <section id="log-block" aria-label="Catch log">
+      <h2>Catch log <span id="log-total"></span></h2>
+      <ul id="catch-log"></ul>
+    </section>
+    <section id="shop" aria-label="Shop">
+      <h2>Dock shop</h2>
+      <div id="shop-grid"></div>
+      <div class="row">
+        <button id="sell-button" type="button">Sell today's catch</button>
+        <button id="end-day-button" type="button">End the day</button>
+      </div>
+    </section>
+    <footer id="controls-note">
+      Mouse aim · hold &amp; release to cast · click on <b>!</b> to hook · hold to reel · A/D lean · H help
+    </footer>
+  </aside>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
