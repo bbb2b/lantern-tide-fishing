@@ -4,11 +4,11 @@
 // against the arrow. Sell the day, upgrade the tackle, chase the rare ones
 // that only rise at certain hours in certain spots.
 
-import { BAITS, DEPTHS, SPECIES, SPOTS, VIEW, WEATHERS, gearPrice, speciesValue } from './config.js';
+import { ACHIEVEMENTS, BAITS, DEPTHS, SPECIES, SPOTS, VIEW, WEATHERS, gearPrice, speciesValue } from './config.js';
 import { clamp, lerp, makeRandom, seedFromLocation } from './random.js';
 import {
   advanceHour, createState, currentBait, currentDepth, currentHour, questProgress,
-  rollQuest, todaysCatch, unsoldValue,
+  rollMarket, rollQuest, todaysCatch, unsoldValue,
 } from './state.js';
 import { assetsReady } from './assets.js';
 import { nearestCuriousFish, pickSpecies, rollCatch, spawnFish, spawnSchool, updateSchool } from './fish.js';
@@ -181,7 +181,7 @@ function hookFish() {
   state.shake = 5;
   effects.splash(fish.x, VIEW.waterline + 2, 1.2);
   sounds.hook(state);
-  ui.showBanner(`${perfect ? 'Perfect hook! ' : ''}${caught.rarity === 'rare' ? '★ ' : ''}${caught.name} on the line!`, 1.5);
+  ui.showBanner(`${perfect ? 'Perfect hook! ' : ''}${caught.rarity === 'rare' || caught.rarity === 'legendary' ? '★ ' : ''}${caught.name} on the line!`, 1.5);
   say('Hold to reel. Keep tension in the green; lean against the run. Ease off when it leaps.');
 }
 
@@ -224,6 +224,10 @@ function landFish() {
   if (state.combo > 1) entry.value = Math.round(entry.value * (1 + Math.min(state.combo - 1, 5) * 0.06));
   entry.combo = state.combo;
   entry.perfect = Boolean(state.hooked.perfect);
+  if (state.market && entry.speciesId === state.market.speciesId) {
+    entry.value = Math.round(entry.value * state.market.mult);
+    entry.market = true;
+  }
   const previousRecord = state.records[entry.speciesId] || 0;
   entry.record = entry.weight > previousRecord;
   if (entry.record) state.records[entry.speciesId] = entry.weight;
@@ -235,10 +239,11 @@ function landFish() {
   state.caughtTimer = 0;
   fish.dir = 1;
   effects.splash(392, VIEW.waterline + 2, 1.5);
-  effects.sparkle(372, VIEW.waterline - 120, entry.rarity === 'rare' ? 'rgba(255,215,130,' : 'rgba(160,240,220,');
+  effects.sparkle(372, VIEW.waterline - 120, entry.rarity === 'rare' || entry.rarity === 'legendary' ? 'rgba(255,215,130,' : 'rgba(160,240,220,');
+  if (entry.rarity === 'legendary') effects.sparkle(372, VIEW.waterline - 170, 'rgba(255,190,90,');
   effects.floater(378, VIEW.waterline - 186, `+${entry.value}c${state.combo > 1 ? ` · combo ×${state.combo}` : ''}`, '#ffcf6b', 25);
-  sounds.catchJingle(state, entry.rarity === 'rare');
-  ui.showBanner(entry.rarity === 'rare' ? `★ ${entry.name}!` : `${entry.name}!`, 1.8);
+  sounds.catchJingle(state, entry.rarity === 'rare' || entry.rarity === 'legendary');
+  ui.showBanner(entry.rarity === 'legendary' ? `★ LEGENDARY — ${entry.name}!` : entry.rarity === 'rare' ? `★ ${entry.name}!` : `${entry.name}!`, 1.8);
   ui.showCatchCard(entry, isNew);
   say(`${entry.sizeClass || 'Fair'} ${entry.name}, ${entry.weight.toFixed(2)} kg${entry.record ? ' — a new personal record!' : ''} Sell it, or cast again.`);
   if (!state.questDone && questProgress(state) >= state.quest.target) {
@@ -247,8 +252,26 @@ function landFish() {
     effects.floater(460, 150, 'Quest complete +30c', '#57d9c5', 26);
     sounds.coin(state);
   }
+  awardAchievements(entry);
   maybeAdvanceHour();
   ui.refresh(true);
+}
+
+// Journal stamps: checked on every landed fish, inked once, floated big.
+function awardAchievements(entry) {
+  const earned = [];
+  const grant = (id, ok) => { if (ok && !state.achievements.has(id)) { state.achievements.add(id); earned.push(id); } };
+  grant('first-trophy', entry.trophy);
+  grant('combo-5', state.combo >= 5);
+  grant('album-5', state.collection.size >= 5);
+  grant('album-9', state.collection.size >= 9);
+  grant('perfect-3', state.perfectHooks >= 3);
+  grant('leviathan', entry.speciesId === 'leviathan');
+  earned.forEach((id, index) => {
+    const stamp = ACHIEVEMENTS.find((item) => item.id === id);
+    effects.floater(460, 196 + index * 34, `✦ stamp earned — ${stamp.label}`, '#57d9c5', 24);
+  });
+  if (earned.length) sounds.coin(state);
 }
 
 function backToAim() {
@@ -503,6 +526,7 @@ function startNextDay() {
   state.weather = WEATHERS[state.rng.int(0, WEATHERS.length - 1)];
   state.baitStock.worm += 3;
   rollQuest(state);
+  state.market = rollMarket(state.rng);
   school = spawnSchool(state);
   state.phase = 'aim';
   ui.showBanner(`Day ${state.day} — ${state.weather.label.toLowerCase()} dawn`, 2);
@@ -636,7 +660,7 @@ function drawPlayHud() {
     ctx.font = '24px "Avenir Next", system-ui, sans-serif';
     ctx.fillText(`${s.count} fish caught · ${s.value} coins of fish`, VIEW.width / 2, 286);
     ctx.fillText(s.best ? `Best: ${s.best.name}, ${s.best.weight.toFixed(2)} kg (${s.best.value}c)` : 'Best: the one that got away', VIEW.width / 2, 330);
-    ctx.fillText(`Quest ${s.questDone ? 'complete ✓' : 'unfinished'} · ${s.species}/8 species · best combo ×${s.bestCombo || 0} · ${s.perfectHooks || 0} perfect hooks`, VIEW.width / 2, 374);
+    ctx.fillText(`Quest ${s.questDone ? 'complete ✓' : 'unfinished'} · ${s.species}/9 species · best combo ×${s.bestCombo || 0} · ${s.perfectHooks || 0} perfect hooks`, VIEW.width / 2, 374);
     ctx.fillStyle = '#57d9c5';
     ctx.font = '700 21px "Avenir Next", system-ui, sans-serif';
     ctx.fillText('Click or press Space for the next dawn', VIEW.width / 2, 446);
@@ -698,6 +722,10 @@ function applyShotScenario(name) {
   stageLog([['perch', 0.48], ['carp', 0.94], ['trout', 0.71], ['minnow', 0.26]]);
   state.collection.add('eel');
   state.collection.add('catfish');
+  state.collection.add('pike');
+  state.market = { speciesId: 'koi', mult: 1.5 };
+  state.achievements.add('album-5');
+  state.achievements.add('perfect-3');
   placeSchool([
     ['minnow', 500, 424, 1, 0.95], ['perch', 742, 462, -1, 0.95], ['carp', 648, 602, 1, 1],
     ['eel', 768, 552, -1, 0.95], ['minnow', 548, 396, -1, 0.85], ['catfish', 500, 640, 1, 0.95],
@@ -763,11 +791,11 @@ function applyShotScenario(name) {
     state.aimX = 716;
     state.depthIndex = 2;
     placeSchool([
-      ['eel', 636, 528, 1, 1.25], ['koi', 782, 456, -1, 1.12], ['catfish', 540, 638, 1, 1.05],
-      ['minnow', 500, 420, 1, 0.9], ['pike', 806, 584, -1, 1.05],
+      ['leviathan', 648, 600, -1, 1.35], ['eel', 560, 500, 1, 1.2], ['koi', 800, 448, -1, 1.1],
+      ['catfish', 500, 640, 1, 1.0], ['pike', 830, 540, -1, 1.0],
     ]);
     ui.showBanner('Night at Lantern Cove', 30);
-    say('After dark the lantern eel and pearl koi rise to the light. Glow grub ready.');
+    say('Deep and dark: something old carries its own lantern. Glow grub, deep bait.');
   }
   ui.refresh(true);
 }

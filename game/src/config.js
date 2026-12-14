@@ -31,19 +31,19 @@ export const SPOTS = [
     id: 'reeds', name: 'Reed Shallows', key: '1',
     note: 'Warm shallows among the reeds. Small fish, quick bites, kind to a first rod.',
     depth: [386, 540], castRange: [452, 700], biteSpeed: 1.25,
-    weights: { minnow: 34, perch: 30, carp: 18, trout: 8, koi: 4, catfish: 3, eel: 2, pike: 1 },
+    weights: { minnow: 34, perch: 30, carp: 18, trout: 8, koi: 4, catfish: 3, eel: 2, pike: 1, leviathan: 0 },
   },
   {
     id: 'pine', name: 'Pine Deep', key: '2',
     note: 'Cold deep water under the pines. Bigger fish, longer waits, harder runs.',
     depth: [492, 656], castRange: [520, 866], biteSpeed: 0.9,
-    weights: { minnow: 10, perch: 18, carp: 16, trout: 24, koi: 6, catfish: 12, eel: 5, pike: 9 },
+    weights: { minnow: 10, perch: 18, carp: 16, trout: 24, koi: 6, catfish: 12, eel: 5, pike: 9, leviathan: 0.4 },
   },
   {
     id: 'lantern', name: 'Lantern Cove', key: '3',
     note: 'The cove the dock lanterns reach. After dark the strange ones come to the light.',
     depth: [420, 626], castRange: [470, 826], biteSpeed: 1.0,
-    weights: { minnow: 16, perch: 16, carp: 14, trout: 12, koi: 14, catfish: 8, eel: 14, pike: 6 },
+    weights: { minnow: 16, perch: 16, carp: 14, trout: 12, koi: 14, catfish: 8, eel: 14, pike: 6, leviathan: 1.2 },
   },
 ];
 
@@ -89,7 +89,22 @@ export const SPECIES = {
     body: ['#41618f', '#c3d6ee', '#243a59'], pattern: 'stripes', depthPref: 0.6,
     blurb: 'all teeth and weather',
   },
+  leviathan: {
+    name: 'Lantern Leviathan', rarity: 'legendary', size: [2.2, 4.8], value: 170, fight: 1.7, length: 215,
+    body: ['#14505a', '#b8f2d9', '#c9a227'], pattern: 'glow', depthPref: 0.9,
+    blurb: 'the old light under the lake, older than the dock',
+  },
 };
+
+// Journal stamps: small honours inked into the log as they are earned.
+export const ACHIEVEMENTS = [
+  { id: 'first-trophy', label: 'First trophy', note: 'land a trophy-class fish' },
+  { id: 'combo-5', label: 'Combo ×5', note: 'five fish without a break' },
+  { id: 'album-5', label: 'Album 5/9', note: 'meet five species' },
+  { id: 'album-9', label: 'Full album', note: 'meet every species' },
+  { id: 'perfect-3', label: 'Sure hands', note: 'three perfect hooks' },
+  { id: 'leviathan', label: 'Old light', note: 'land the Lantern Leviathan' },
+];
 
 export const BAITS = [
   { id: 'worm', name: 'Worm', price: 2, bite: 1.0, rare: 1.0, note: 'the honest classic' },

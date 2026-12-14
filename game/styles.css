@@ -279,3 +279,24 @@ button.selected {
 }
 #shop-grid button:hover:not(:disabled) { background: rgba(255, 248, 230, 0.55); }
 #bait-row button { border-radius: 6px; }
+
+
+/* v3: painted tackle icons, market board and journal stamps. */
+.btn-icon { width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin-right: 5px; }
+#bait-row button { display: inline-flex; align-items: center; justify-content: center; }
+#shop-grid button { display: flex; align-items: center; gap: 7px; text-align: left; }
+.shop-icon { width: 30px; height: 30px; object-fit: contain; flex: none; }
+.shop-text { display: block; }
+#market-note {
+  margin: 5px 0 0; font-size: 12px; color: #7a4d16;
+  display: flex; align-items: center;
+}
+#stamps { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.stamp {
+  font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+  border: 1px dashed rgba(122, 103, 83, 0.6); color: var(--muted);
+}
+.stamp.earned {
+  border: 1px solid #b3542e; color: #8c3b1c; background: rgba(255, 226, 196, 0.65);
+  font-weight: 700; transform: rotate(-1.2deg);
+}

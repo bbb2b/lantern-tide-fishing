@@ -38,12 +38,12 @@ export function pickSpecies(state) {
   const hour = state.hourIndex % 4;
   const bait = state.baitId;
   // The hour matters: eels and koi rise at night, trout feed at dawn.
-  if (hour === 3) { weights.eel *= 2.6; weights.koi *= 1.8; weights.catfish *= 1.6; weights.minnow *= 0.4; }
+  if (hour === 3) { weights.eel *= 2.6; weights.koi *= 1.8; weights.catfish *= 1.6; weights.minnow *= 0.4; weights.leviathan *= 6; }
   if (hour === 0) { weights.trout *= 1.9; weights.perch *= 1.4; }
   if (hour === 1) { weights.minnow *= 1.5; weights.carp *= 1.3; weights.eel *= 0.3; }
   if (state.weather.id === 'fog') { weights.koi *= 1.7; weights.eel *= 1.5; }
   if (bait === 'corn') { weights.carp *= 2.2; weights.koi *= 1.4; }
-  if (bait === 'grub') { weights.eel *= 2.4; weights.koi *= 1.6; weights.pike *= 1.3; }
+  if (bait === 'grub') { weights.eel *= 2.4; weights.koi *= 1.6; weights.pike *= 1.3; weights.leviathan *= 3; }
   if (bait === 'lure') { weights.pike *= 2.3; weights.trout *= 1.8; weights.minnow *= 0.25; }
   // The bait's depth is a real choice: species bite near their favourite
   // depth and mostly ignore bait hung far from it.

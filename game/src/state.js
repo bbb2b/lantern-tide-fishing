@@ -1,7 +1,7 @@
 // The whole game state in one object: day, purse, tackle, the line's phase
 // and the catch log. Mechanics mutate it; rendering only reads it.
 
-import { BAITS, DEPTHS, HOURS, SPOTS, WEATHERS } from './config.js';
+import { BAITS, DEPTHS, HOURS, SPECIES, SPOTS, WEATHERS } from './config.js';
 
 export function createState(rng) {
   return {
@@ -24,6 +24,8 @@ export function createState(rng) {
     bestCombo: 0,
     perfectHooks: 0,
     records: {}, // speciesId -> heaviest kg landed
+    achievements: new Set(), // journal stamps earned
+    market: rollMarket(rng), // today's buyer craving: one species pays extra
     ambientTimer: 2,
     charge: 0,
     chargeDir: 1,
@@ -85,4 +87,12 @@ export function rollQuest(state) {
 export function advanceHour(state) {
   state.castsThisHour = 0;
   state.hourIndex = (state.hourIndex + 1) % HOURS.length;
+}
+
+// The dock buyer craves one species a day and pays well over the odds for
+// it, so the market board quietly steers where and how deep you fish.
+export function rollMarket(rng) {
+  const ids = Object.keys(SPECIES).filter((id) => id !== 'leviathan');
+  const speciesId = ids[Math.floor(rng.next() * ids.length)];
+  return { speciesId, mult: Math.round((1.35 + rng.next() * 0.35) * 100) / 100 };
 }

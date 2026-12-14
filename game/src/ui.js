@@ -2,7 +2,7 @@
 // Buttons are rebuilt only when their facts change, so clicks never fight
 // a re-render, and the log always shows what the day was worth.
 
-import { BAITS, GEAR, SPECIES, SPOTS, gearPrice } from './config.js';
+import { ACHIEVEMENTS, BAITS, GEAR, SPECIES, SPOTS, gearPrice } from './config.js';
 import { currentBait, currentDepth, currentHour, questProgress, todaysCatch, unsoldValue } from './state.js';
 
 export function createUi(state, actions) {
@@ -32,7 +32,8 @@ export function createUi(state, actions) {
       const stock = state.baitStock[bait.id];
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = bait.id === 'lure' ? `${bait.name} ∞` : `${bait.name} ×${stock}`;
+      button.innerHTML = `<img class="btn-icon" src="assets/icon-${bait.id}.webp" alt="">`
+        + `<span>${bait.id === 'lure' ? `${bait.name} ∞` : `${bait.name} ×${stock}`}</span>`;
       button.className = bait.id === state.baitId ? 'selected' : '';
       button.disabled = stock <= 0;
       button.title = bait.note;
@@ -44,8 +45,9 @@ export function createUi(state, actions) {
       if (bait.id === 'lure' && state.baitStock.lure > 0) continue;
       const button = document.createElement('button');
       button.type = 'button';
-      button.innerHTML = `Buy ${bait.name.toLowerCase()} <span class="price">${bait.price}c</span>`
-        + `<span class="level">${bait.note}</span>`;
+      button.innerHTML = `<img class="shop-icon" src="assets/icon-${bait.id}.webp" alt="">`
+        + `<span class="shop-text">Buy ${bait.name.toLowerCase()} <span class="price">${bait.price}c</span>`
+        + `<span class="level">${bait.note}</span></span>`;
       button.disabled = state.coins < bait.price;
       button.addEventListener('click', () => actions.buyBait(bait));
       shopGrid.appendChild(button);
@@ -55,12 +57,14 @@ export function createUi(state, actions) {
       const button = document.createElement('button');
       button.type = 'button';
       if (level >= gear.max) {
-        button.innerHTML = `${gear.name} <span class="level">masterwork — fully upgraded</span>`;
+        button.innerHTML = `<img class="shop-icon" src="assets/icon-${gear.id}.webp" alt="">`
+          + `<span class="shop-text">${gear.name} <span class="level">masterwork — fully upgraded</span></span>`;
         button.disabled = true;
       } else {
         const price = gearPrice(gear, level);
-        button.innerHTML = `Upgrade ${gear.name.toLowerCase()} <span class="price">${price}c</span>`
-          + `<span class="level">${'●'.repeat(level)}${'○'.repeat(gear.max - level)} ${gear.note}</span>`;
+        button.innerHTML = `<img class="shop-icon" src="assets/icon-${gear.id}.webp" alt="">`
+          + `<span class="shop-text">Upgrade ${gear.name.toLowerCase()} <span class="price">${price}c</span>`
+          + `<span class="level">${'●'.repeat(level)}${'○'.repeat(gear.max - level)} ${gear.note}</span></span>`;
         button.disabled = state.coins < price;
         button.addEventListener('click', () => actions.buyGear(gear));
       }
@@ -84,12 +88,32 @@ export function createUi(state, actions) {
     }
     const label = document.createElement('span');
     label.id = 'album-count';
-    label.textContent = `${state.collection.size}/8`;
+    label.textContent = `${state.collection.size}/9`;
     album.appendChild(label);
+  }
+
+  function renderStamps() {
+    const market = el('market-note');
+    if (state.market) {
+      const species = SPECIES[state.market.speciesId];
+      market.innerHTML = `<img class="btn-icon" src="assets/icon-coins.webp" alt="">`
+        + `<span>Market today: <b>${species.name}</b> pays +${Math.round((state.market.mult - 1) * 100)}%</span>`;
+    }
+    const stamps = el('stamps');
+    stamps.innerHTML = '';
+    for (const stamp of ACHIEVEMENTS) {
+      const chip = document.createElement('span');
+      const earned = state.achievements.has(stamp.id);
+      chip.className = earned ? 'stamp earned' : 'stamp';
+      chip.textContent = earned ? `✦ ${stamp.label}` : stamp.label;
+      chip.title = stamp.note;
+      stamps.appendChild(chip);
+    }
   }
 
   function renderLog() {
     renderAlbum();
+    renderStamps();
     const log = el('catch-log');
     const today = todaysCatch(state);
     const totalValue = today.reduce((sum, entry) => sum + entry.value, 0);
@@ -112,8 +136,8 @@ export function createUi(state, actions) {
       swatch.src = `assets/fish-${entry.speciesId}.webp`;
       swatch.alt = '';
       const name = document.createElement('span');
-      name.className = `fish-name${entry.rarity === 'rare' ? ' rare' : ''}`;
-      name.textContent = entry.rarity === 'rare' ? `★ ${entry.name}` : entry.name;
+      name.className = `fish-name${entry.rarity === 'rare' || entry.rarity === 'legendary' ? ' rare' : ''}`;
+      name.textContent = entry.rarity === 'rare' || entry.rarity === 'legendary' ? `★ ${entry.name}` : entry.name;
       const meta = document.createElement('span');
       meta.className = 'fish-meta';
       meta.textContent = `${entry.weight.toFixed(2)} kg · ${entry.value}c${entry.sold ? ' · sold' : ''}`;
@@ -151,6 +175,7 @@ export function createUi(state, actions) {
       JSON.stringify(state.baitStock), JSON.stringify(state.gear),
       state.log.length, state.log.filter((entry) => entry.sold).length,
       state.collection.size, state.combo, state.depthIndex,
+      state.achievements.size, state.market ? state.market.speciesId : '',
     ].join('|');
     if (force || nextSignature !== signature) {
       signature = nextSignature;
@@ -183,7 +208,7 @@ export function createUi(state, actions) {
     card.appendChild(portrait);
     const name = document.createElement('div');
     name.className = 'card-name';
-    name.textContent = entry.rarity === 'rare' ? `★ ${entry.name}` : entry.name;
+    name.textContent = entry.rarity === 'rare' || entry.rarity === 'legendary' ? `★ ${entry.name}` : entry.name;
     const meta = document.createElement('div');
     meta.className = 'card-meta';
     meta.textContent = `${entry.sizeClass || 'Fair'} · ${entry.weight.toFixed(2)} kg${entry.lengthCm ? ` · ${entry.lengthCm} cm` : ''} · ${entry.value} coins${entry.record ? ' · ★ record' : ''}${entry.perfect ? ' · perfect hook' : ''}`;

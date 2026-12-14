@@ -1,9 +1,9 @@
 // Painted art for Lantern Tide: one whole-lake gouache background, a
-// hand-painted angler and eight fish sprites, generated for this game and
+// hand-painted angler and nine fish sprites, generated for this game and
 // shipped as local files so play stays fully offline. The code-drawn scene
 // remains only as a loading fallback and is never the cover.
 
-const FISH_IDS = ['minnow', 'perch', 'carp', 'trout', 'koi', 'catfish', 'eel', 'pike'];
+const FISH_IDS = ['minnow', 'perch', 'carp', 'trout', 'koi', 'catfish', 'eel', 'pike', 'leviathan'];
 
 function loadImage(src) {
   return new Promise((resolve) => {

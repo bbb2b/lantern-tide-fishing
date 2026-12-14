@@ -6,7 +6,7 @@
 
 An original dusk fishing game built for the
 [make.fun best fishing game bounty](https://make.fun/bounty/best-fishing-game-20261213-1200).
-One dock, three spots, eight hand-painted species, and a whole evening of fish.
+One dock, three spots, nine hand-painted species, and a whole evening of fish.
 The lake, angler and every fish are original gouache-style art generated for
 this game and shipped as local files — no network, no build step.
 
@@ -44,15 +44,21 @@ node serve.ts   # http://localhost:8080
   undiscovered species wait as silhouettes. Sell the day's catch, upgrade
   rod, reel and line.
 - **Combos**: land fish back to back and each one is worth more.
+- **The market board**: the dock buyer craves one species a day and pays
+  35–70% extra for it, so the board steers where and how deep you fish.
+- **Journal stamps**: trophy, combo, album and perfect-hook honours inked
+  into the log as you earn them.
+- **The Lantern Leviathan**: a legendary ninth species that only stirs deep
+  at Lantern Cove after dark, glow grub on the hook — if your line holds.
 - **Day quests**, ambient water and cricket sound, and a day summary keep a
   reason to fish one more dusk.
 
 ## Layout
 
 - `game/` — the playable static game (`index.html`, `styles.css`, `assets/`
-  painted lake/angler/fish, `src/*.js` one job per file: config, state, fish,
+  painted lake/angler/fish/icons, `src/*.js` one job per file: config, state, fish,
   assets, rendering, effects, input, UI, audio)
-- `tools/process-assets.py` — keys and slices the painted sprite sheets
+- `tools/process-assets.py` / `tools/process-assets-v3.py` — key and slice the painted sprite sheets
 - `screenshots/` — four real browser renders of the game
 - `main.ts` — the hand-in program: copies `game/` and `screenshots/` to the
   output and writes `dossier.json` with `vendor/makefun-game.ts`
