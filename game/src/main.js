@@ -543,10 +543,13 @@ function drawAimGuide() {
 
 function meter(x, y, width, label, value, zones) {
   ctx.save();
-  ctx.fillStyle = 'rgba(10,20,40,0.72)';
+  ctx.fillStyle = 'rgba(43,28,16,0.84)';
   ctx.beginPath();
-  ctx.roundRect(x - 14, y - 30, width + 28, 58, 14);
+  ctx.roundRect(x - 14, y - 30, width + 28, 58, 10);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,207,107,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.fillStyle = '#fff7e8';
   ctx.font = '700 14px "Avenir Next", system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -579,7 +582,7 @@ function drawPlayHud() {
   ctx.save();
   ctx.font = '600 16.5px "Avenir Next", system-ui, sans-serif';
   const width = Math.min(840, ctx.measureText(state.message).width + 44);
-  ctx.fillStyle = 'rgba(10,20,40,0.74)';
+  ctx.fillStyle = 'rgba(43,28,16,0.82)';
   ctx.beginPath();
   ctx.roundRect((VIEW.width - width) / 2, VIEW.height - 46, width, 34, 17);
   ctx.fill();
