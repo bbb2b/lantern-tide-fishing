@@ -1,7 +1,7 @@
 // The whole game state in one object: day, purse, tackle, the line's phase
 // and the catch log. Mechanics mutate it; rendering only reads it.
 
-import { BAITS, HOURS, SPOTS, WEATHERS } from './config.js';
+import { BAITS, DEPTHS, HOURS, SPOTS, WEATHERS } from './config.js';
 
 export function createState(rng) {
   return {
@@ -17,8 +17,14 @@ export function createState(rng) {
     baitStock: { worm: 8, corn: 3, grub: 1, lure: 1 },
     gear: { rod: 0, reel: 0, line: 0 },
     phase: 'aim', // aim | charging | flying | waiting | nibble | bite | fighting | caught | summary
-    aimX: 620,
+    aimX: 680,
     aimY: 300,
+    depthIndex: 1, // bait depth: 0 shallows, 1 midwater, 2 deep
+    combo: 0, // consecutive landed fish; each adds value
+    bestCombo: 0,
+    perfectHooks: 0,
+    records: {}, // speciesId -> heaviest kg landed
+    ambientTimer: 2,
     charge: 0,
     chargeDir: 1,
     bobber: { x: 0, y: 0, vx: 0, vy: 0, sunk: 0 },
@@ -43,6 +49,10 @@ export function createState(rng) {
 
 export function currentHour(state) {
   return HOURS[state.hourIndex % HOURS.length];
+}
+
+export function currentDepth(state) {
+  return DEPTHS[state.depthIndex];
 }
 
 export function currentBait(state) {

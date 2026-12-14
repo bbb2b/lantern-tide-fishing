@@ -3,7 +3,7 @@
 // a re-render, and the log always shows what the day was worth.
 
 import { BAITS, GEAR, SPECIES, SPOTS, gearPrice } from './config.js';
-import { currentBait, currentHour, questProgress, todaysCatch, unsoldValue } from './state.js';
+import { currentBait, currentDepth, currentHour, questProgress, todaysCatch, unsoldValue } from './state.js';
 
 export function createUi(state, actions) {
   const el = (id) => document.getElementById(id);
@@ -68,7 +68,28 @@ export function createUi(state, actions) {
     }
   }
 
+  function renderAlbum() {
+    const album = el('album');
+    album.innerHTML = '';
+    for (const [id, species] of Object.entries(SPECIES)) {
+      const img = document.createElement('img');
+      img.src = `assets/fish-${id}.webp`;
+      img.alt = species.name;
+      const found = state.collection.has(id);
+      img.className = found ? 'found' : 'missing';
+      img.title = found
+        ? `${species.name} — ${species.blurb}${state.records[id] ? ` · record ${state.records[id].toFixed(2)} kg` : ''}`
+        : 'Not caught yet';
+      album.appendChild(img);
+    }
+    const label = document.createElement('span');
+    label.id = 'album-count';
+    label.textContent = `${state.collection.size}/8`;
+    album.appendChild(label);
+  }
+
   function renderLog() {
+    renderAlbum();
     const log = el('catch-log');
     const today = todaysCatch(state);
     const totalValue = today.reduce((sum, entry) => sum + entry.value, 0);
@@ -86,9 +107,10 @@ export function createUi(state, actions) {
     for (const entry of [...state.log].slice(-4).reverse()) {
       const species = SPECIES[entry.speciesId];
       const li = document.createElement('li');
-      const swatch = document.createElement('span');
+      const swatch = document.createElement('img');
       swatch.className = 'swatch';
-      swatch.style.background = `linear-gradient(180deg, ${species.body[0]}, ${species.body[1]})`;
+      swatch.src = `assets/fish-${entry.speciesId}.webp`;
+      swatch.alt = '';
       const name = document.createElement('span');
       name.className = `fish-name${entry.rarity === 'rare' ? ' rare' : ''}`;
       name.textContent = entry.rarity === 'rare' ? `★ ${entry.name}` : entry.name;
@@ -116,7 +138,8 @@ export function createUi(state, actions) {
     el('gear-note').textContent = `Rod ${'●'.repeat(state.gear.rod)}${'○'.repeat(4 - state.gear.rod)}`
       + ` · Reel ${'●'.repeat(state.gear.reel)}${'○'.repeat(4 - state.gear.reel)}`
       + ` · Line ${'●'.repeat(state.gear.line)}${'○'.repeat(4 - state.gear.line)}`
-      + ` · bait: ${currentBait(state).name.toLowerCase()}`;
+      + ` · ${currentBait(state).name.toLowerCase()} · ${currentDepth(state).label.toLowerCase()}`
+      + (state.combo > 1 ? ` · combo ×${state.combo}` : '');
     const sell = el('sell-button');
     const value = unsoldValue(state);
     sell.textContent = value > 0 ? `Sell today's catch (+${value}c)` : "Sell today's catch";
@@ -127,6 +150,7 @@ export function createUi(state, actions) {
       state.spot.id, state.baitId, state.coins,
       JSON.stringify(state.baitStock), JSON.stringify(state.gear),
       state.log.length, state.log.filter((entry) => entry.sold).length,
+      state.collection.size, state.combo, state.depthIndex,
     ].join('|');
     if (force || nextSignature !== signature) {
       signature = nextSignature;
@@ -152,12 +176,17 @@ export function createUi(state, actions) {
       tag.textContent = 'New species for the log';
       card.appendChild(tag);
     }
+    const portrait = document.createElement('img');
+    portrait.className = 'card-fish';
+    portrait.src = `assets/fish-${entry.speciesId}.webp`;
+    portrait.alt = entry.name;
+    card.appendChild(portrait);
     const name = document.createElement('div');
     name.className = 'card-name';
     name.textContent = entry.rarity === 'rare' ? `★ ${entry.name}` : entry.name;
     const meta = document.createElement('div');
     meta.className = 'card-meta';
-    meta.textContent = `${entry.weight.toFixed(2)} kg · worth ${entry.value} coins · ${entry.species.blurb}`;
+    meta.textContent = `${entry.sizeClass || 'Fair'} · ${entry.weight.toFixed(2)} kg${entry.lengthCm ? ` · ${entry.lengthCm} cm` : ''} · ${entry.value} coins${entry.record ? ' · ★ record' : ''}${entry.perfect ? ' · perfect hook' : ''}`;
     card.append(name, meta);
     card.classList.remove('hidden');
     state.catchCardUntil = state.time + 3.4;

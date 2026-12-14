@@ -49,6 +49,18 @@ function noise(state, seconds, gain = 0.08, delay = 0) {
 }
 
 export const sounds = {
+  unlock(state) { ensureContext(state); },
+  ambient(state) {
+    // Water lapping and dusk crickets, only once audio is already running.
+    if (!context || context.state !== 'running' || state.muted) return;
+    noise(state, 1.1, 0.018);
+    if (Math.random() < 0.75) {
+      for (let i = 0; i < 3; i += 1) tone(state, 4200 + Math.random() * 500, 0.07, 'sine', 0.012, null, 0.25 + i * 0.16);
+    }
+  },
+  perfect(state) { tone(state, 1319, 0.16, 'triangle', 0.13); tone(state, 1760, 0.24, 'triangle', 0.12, null, 0.08); },
+  leap(state) { noise(state, 0.4, 0.12); tone(state, 420, 0.3, 'sine', 0.05, 900); },
+  depth(state) { tone(state, 660, 0.08, 'sine', 0.05, 520); },
   cast(state) { noise(state, 0.25, 0.05); tone(state, 520, 0.3, 'sine', 0.04, 180); },
   splash(state) { noise(state, 0.35, 0.1); },
   nibble(state) { tone(state, 880, 0.09, 'sine', 0.06); },

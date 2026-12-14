@@ -1,7 +1,16 @@
 // Lantern Tide content tables: spots, species, bait and shop gear.
 // Everything the balance depends on lives here so the mechanics stay readable.
 
-export const VIEW = { width: 920, height: 720, waterline: 318, floor: 690 };
+export const VIEW = { width: 920, height: 720, waterline: 330, floor: 684 };
+
+// Where the bait hangs. Q/E (or the wheel) moves it; each species has a
+// favourite depth, so the choice changes what can bite — the cross-section
+// depth game Cat Goes Fishing and Dave the Diver are built on.
+export const DEPTHS = [
+  { id: 'shallows', label: 'Shallows', pref: 0.22, y: 408 },
+  { id: 'midwater', label: 'Midwater', pref: 0.55, y: 512 },
+  { id: 'deep', label: 'Deep', pref: 0.88, y: 618 },
+];
 
 export const HOURS = [
   { id: 'dawn', label: 'Dawn', skyTop: '#3d4f86', skyLow: '#f2a56b', sun: 0.16 },
@@ -21,19 +30,19 @@ export const SPOTS = [
   {
     id: 'reeds', name: 'Reed Shallows', key: '1',
     note: 'Warm shallows among the reeds. Small fish, quick bites, kind to a first rod.',
-    depth: [360, 520], castRange: [300, 640], biteSpeed: 1.25,
+    depth: [386, 540], castRange: [452, 700], biteSpeed: 1.25,
     weights: { minnow: 34, perch: 30, carp: 18, trout: 8, koi: 4, catfish: 3, eel: 2, pike: 1 },
   },
   {
     id: 'pine', name: 'Pine Deep', key: '2',
     note: 'Cold deep water under the pines. Bigger fish, longer waits, harder runs.',
-    depth: [470, 650], castRange: [420, 800], biteSpeed: 0.9,
+    depth: [492, 656], castRange: [520, 866], biteSpeed: 0.9,
     weights: { minnow: 10, perch: 18, carp: 16, trout: 24, koi: 6, catfish: 12, eel: 5, pike: 9 },
   },
   {
     id: 'lantern', name: 'Lantern Cove', key: '3',
     note: 'The cove the dock lanterns reach. After dark the strange ones come to the light.',
-    depth: [400, 610], castRange: [360, 760], biteSpeed: 1.0,
+    depth: [420, 626], castRange: [470, 826], biteSpeed: 1.0,
     weights: { minnow: 16, perch: 16, carp: 14, trout: 12, koi: 14, catfish: 8, eel: 14, pike: 6 },
   },
 ];
@@ -41,42 +50,42 @@ export const SPOTS = [
 // body: [back, belly, fin] colours; pattern: 'plain' | 'stripes' | 'spots' | 'glow'
 export const SPECIES = {
   minnow: {
-    name: 'Moon Minnow', rarity: 'common', size: [0.16, 0.34], value: 4, fight: 0.35,
+    name: 'Moon Minnow', rarity: 'common', size: [0.16, 0.34], value: 4, fight: 0.35, length: 78,
     body: ['#9fd8e8', '#eaf7ff', '#6fb6d9'], pattern: 'plain', depthPref: 0.25,
     blurb: 'a silver flicker, barely a handful',
   },
   perch: {
-    name: 'Ember Perch', rarity: 'common', size: [0.3, 0.62], value: 9, fight: 0.55,
+    name: 'Ember Perch', rarity: 'common', size: [0.3, 0.62], value: 9, fight: 0.55, length: 108,
     body: ['#e07b39', '#ffd9a0', '#b34a24'], pattern: 'stripes', depthPref: 0.4,
     blurb: 'orange as a coal, brave as a dog',
   },
   carp: {
-    name: 'Jade Carp', rarity: 'common', size: [0.55, 1.25], value: 13, fight: 0.7,
+    name: 'Jade Carp', rarity: 'common', size: [0.55, 1.25], value: 13, fight: 0.7, length: 132,
     body: ['#3f9e6e', '#cfe8b8', '#2a6e4c'], pattern: 'spots', depthPref: 0.75,
     blurb: 'slow, heavy, and worth the wait',
   },
   trout: {
-    name: 'Copper Trout', rarity: 'uncommon', size: [0.45, 0.95], value: 18, fight: 0.95,
+    name: 'Copper Trout', rarity: 'uncommon', size: [0.45, 0.95], value: 18, fight: 0.95, length: 122,
     body: ['#b5651d', '#f4d7ae', '#7d4210'], pattern: 'spots', depthPref: 0.55,
     blurb: 'runs like it owes the river money',
   },
   koi: {
-    name: 'Pearl Koi', rarity: 'rare', size: [0.6, 1.35], value: 34, fight: 0.8,
+    name: 'Pearl Koi', rarity: 'rare', size: [0.6, 1.35], value: 34, fight: 0.8, length: 138,
     body: ['#f3ead8', '#ffffff', '#e2553f'], pattern: 'spots', depthPref: 0.45,
     blurb: 'white and vermilion, a drifting lantern',
   },
   catfish: {
-    name: 'Mist Catfish', rarity: 'uncommon', size: [0.8, 1.9], value: 26, fight: 1.1,
+    name: 'Mist Catfish', rarity: 'uncommon', size: [0.8, 1.9], value: 26, fight: 1.1, length: 148,
     body: ['#5a6b8a', '#aebdd4', '#3c4a63'], pattern: 'plain', depthPref: 0.92,
     blurb: 'whiskers first, opinions later',
   },
   eel: {
-    name: 'Lantern Eel', rarity: 'rare', size: [0.7, 1.6], value: 40, fight: 1.0,
+    name: 'Lantern Eel', rarity: 'rare', size: [0.7, 1.6], value: 40, fight: 1.0, length: 156,
     body: ['#2e8f86', '#b8f2d9', '#17635c'], pattern: 'glow', depthPref: 0.7,
     blurb: 'it carries its own small green light',
   },
   pike: {
-    name: 'Storm Pike', rarity: 'rare', size: [0.9, 2.3], value: 46, fight: 1.35,
+    name: 'Storm Pike', rarity: 'rare', size: [0.9, 2.3], value: 46, fight: 1.35, length: 164,
     body: ['#41618f', '#c3d6ee', '#243a59'], pattern: 'stripes', depthPref: 0.6,
     blurb: 'all teeth and weather',
   },

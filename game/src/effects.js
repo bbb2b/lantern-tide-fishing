@@ -43,7 +43,7 @@ export function createEffects() {
   }
 
   function floater(x, y, text, color = '#ffcf6b', size = 24) {
-    floaters.push({ x, y, text, color, size, life: 0, ttl: 1.7 });
+    floaters.push({ x, y, text, color, size, life: 0, ttl: 2.4 });
   }
 
   function update(dt) {
@@ -84,7 +84,7 @@ export function createEffects() {
       ctx.fill();
     }
     for (const f of floaters) {
-      const alpha = Math.max(0, 1 - f.life / f.ttl);
+      const alpha = f.life < 1.1 ? 1 : Math.max(0, 1 - (f.life - 1.1) / (f.ttl - 1.1));
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = `700 ${f.size}px Georgia, serif`;

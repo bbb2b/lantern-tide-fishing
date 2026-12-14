@@ -6,7 +6,9 @@
 
 An original dusk fishing game built for the
 [make.fun best fishing game bounty](https://make.fun/bounty/best-fishing-game-20261213-1200).
-One dock, three spots, eight species, and a whole evening of fish.
+One dock, three spots, eight hand-painted species, and a whole evening of fish.
+The lake, angler and every fish are original gouache-style art generated for
+this game and shipped as local files — no network, no build step.
 
 ![Lantern Tide cover](screenshots/1-cover.jpg)
 
@@ -20,9 +22,13 @@ node serve.ts   # http://localhost:8080
 ```
 
 - **Aim** with the mouse, **hold** mouse or Space to charge the cast, **release** to throw.
-- Watch the bobber: nibble rings are warnings. When it plunges and **!** flashes, click to hook.
-- **Hold** to reel, release to give line. Keep tension in the green band and lean
-  with **A / D** against the fish's run. Red tension snaps the line; slack lets it shake free.
+- **Q / E** (or the mouse wheel) sets bait depth — shallows, midwater or deep.
+  Species feed at their own depth, so where the bait hangs decides what can bite.
+- Watch the bobber: nibble rings are warnings. When it plunges and **!** flashes,
+  click to hook — in the first heartbeat for a **perfect hook** (+15% value).
+- **Hold** to reel, release to give line. Keep tension in the green band, lean
+  with **A / D** against the fish's run, and ease off when it **leaps**.
+  Red tension snaps the line; slack lets it shake free.
 - Keys **1 2 3** change spot, **B** cycles bait, **H** help, **M** mute.
 
 ## Depth
@@ -33,14 +39,20 @@ node serve.ts   # http://localhost:8080
   pearl koi rise at night, rain speeds bites, fog stirs the rare ones.
 - **Four baits** (worm, sweet corn, glow grub, a reusable silver lure) change
   what bites and how fast.
-- **A catch log and dock shop**: every fish is weighed, valued and logged;
-  sell the day's catch and upgrade rod, reel and line.
-- **Day quests** and a day summary keep a reason to fish one more dusk.
+- **A catch log, species album and dock shop**: every fish is weighed, measured,
+  classed (Small to Trophy), checked against your personal record and logged;
+  undiscovered species wait as silhouettes. Sell the day's catch, upgrade
+  rod, reel and line.
+- **Combos**: land fish back to back and each one is worth more.
+- **Day quests**, ambient water and cricket sound, and a day summary keep a
+  reason to fish one more dusk.
 
 ## Layout
 
-- `game/` — the playable static game (`index.html`, `styles.css`, `src/*.js`,
-  one job per file: config, state, fish, rendering, effects, input, UI, audio)
+- `game/` — the playable static game (`index.html`, `styles.css`, `assets/`
+  painted lake/angler/fish, `src/*.js` one job per file: config, state, fish,
+  assets, rendering, effects, input, UI, audio)
+- `tools/process-assets.py` — keys and slices the painted sprite sheets
 - `screenshots/` — four real browser renders of the game
 - `main.ts` — the hand-in program: copies `game/` and `screenshots/` to the
   output and writes `dossier.json` with `vendor/makefun-game.ts`

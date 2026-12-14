@@ -2,9 +2,10 @@
 // with lanterns, the angler, and the cutaway water below the surface where
 // the fish live. Pure drawing — it reads state, never changes it.
 
-import { VIEW } from './config.js';
-import { currentHour } from './state.js';
+import { DEPTHS, VIEW } from './config.js';
+import { currentDepth, currentHour } from './state.js';
 import { clamp, lerp } from './random.js';
+import { painted } from './assets.js';
 
 const W = VIEW.width;
 const H = VIEW.height;
@@ -12,6 +13,13 @@ const SURFACE = VIEW.waterline;
 
 export function drawScene(ctx, state, effects) {
   const hour = currentHour(state);
+  if (painted.background) {
+    drawPaintedLake(ctx, state, hour);
+    if (state.weather.id === 'rain') drawRain(ctx, state);
+    if (state.weather.id === 'fog') drawFog(ctx, state);
+    effects.draw(ctx, state);
+    return;
+  }
   drawSky(ctx, state, hour);
   drawHills(ctx, state, hour);
   drawWater(ctx, state, hour);
@@ -24,6 +32,160 @@ export function drawScene(ctx, state, effects) {
   if (state.weather.id === 'fog') drawFog(ctx, state);
   effects.draw(ctx, state);
 }
+
+// ---- the painted lake: one gouache background, tinted by the hour ----
+
+const LANTERN_SPOTS = [[176, 216], [272, 214], [400, 216]];
+const ANGLER_FEET = { x: 294, y: 281 };
+
+function drawPaintedLake(ctx, state, hour) {
+  ctx.drawImage(painted.background, 0, 0, W, H);
+  // Hour tint over the painting: dawn rose, midday lift, night deep blue.
+  const tints = {
+    dawn: 'rgba(255,150,105,0.13)',
+    day: 'rgba(150,205,255,0.14)',
+    dusk: 'rgba(255,140,70,0.05)',
+    night: 'rgba(7,16,46,0.52)',
+  };
+  ctx.fillStyle = tints[hour.id] || tints.dusk;
+  ctx.fillRect(0, 0, W, H);
+  if (hour.id === 'night') drawNightSky(ctx, state);
+  drawSurfaceSparkle(ctx, state, hour);
+  drawBubbles(ctx, state);
+  drawLanternGlow(ctx, state, hour);
+  drawDepthRail(ctx, state);
+  drawPaintedAngler(ctx, state);
+}
+
+function drawNightSky(ctx, state) {
+  ctx.fillStyle = 'rgba(255,250,230,0.9)';
+  for (let i = 0; i < 80; i += 1) {
+    const x = (i * 137.5) % W;
+    const y = (i * 71.3) % 200;
+    ctx.globalAlpha = 0.45 + 0.4 * Math.sin(state.time * 2 + i);
+    ctx.fillRect(x, y, i % 5 === 0 ? 2.4 : 1.4, i % 5 === 0 ? 2.4 : 1.4);
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.shadowColor = 'rgba(220,232,255,0.95)';
+  ctx.shadowBlur = 36;
+  ctx.fillStyle = '#eef3ff';
+  ctx.beginPath();
+  ctx.arc(742, 82, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSurfaceSparkle(ctx, state, hour) {
+  const colour = hour.id === 'night' ? 'rgba(205,225,255,' : 'rgba(255,214,150,';
+  for (let i = 0; i < 42; i += 1) {
+    const y = SURFACE + 4 + (i % 8) * 6;
+    const spread = 30 + (i % 8) * 22;
+    const x = 560 + Math.sin(i * 47.3 + state.time * 1.7) * spread + (i % 5) * 36;
+    ctx.fillStyle = `${colour}${0.42 - (i % 8) * 0.04})`;
+    ctx.fillRect(x, y, 12 + (i % 4) * 8, 2);
+  }
+  // The living surface line over the painting.
+  ctx.strokeStyle = 'rgba(255,244,214,0.65)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 420; x <= W; x += 8) {
+    const y = SURFACE + Math.sin(x * 0.045 + state.time * 2.4) * 2;
+    if (x === 420) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawBubbles(ctx, state) {
+  ctx.strokeStyle = 'rgba(225,246,255,0.45)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 24; i += 1) {
+    const x = 330 + ((i * 173) % 540) + Math.sin(state.time * 1.8 + i * 3) * 5;
+    const rise = (state.time * (13 + (i % 5) * 6) + i * 97) % 320;
+    const y = VIEW.floor - 16 - rise;
+    if (y < SURFACE + 20) continue;
+    ctx.beginPath();
+    ctx.arc(x, y, 2 + (i % 3), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawLanternGlow(ctx, state, hour) {
+  const strength = hour.id === 'day' ? 0.25 : hour.id === 'night' ? 1.25 : 0.85;
+  for (const [lx, ly] of LANTERN_SPOTS) {
+    const flicker = 0.9 + Math.sin(state.time * 7 + lx) * 0.08;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glow = ctx.createRadialGradient(lx, ly, 2, lx, ly, 74);
+    glow.addColorStop(0, `rgba(255,196,105,${0.5 * strength * flicker})`);
+    glow.addColorStop(1, 'rgba(255,196,105,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(lx, ly, 74, 0, Math.PI * 2);
+    ctx.fill();
+    // Light pooling on the water below each lantern.
+    const pool = ctx.createRadialGradient(lx + 26, SURFACE + 30, 4, lx + 26, SURFACE + 30, 120);
+    pool.addColorStop(0, `rgba(255,190,100,${0.2 * strength})`);
+    pool.addColorStop(1, 'rgba(255,190,100,0)');
+    ctx.fillStyle = pool;
+    ctx.beginPath();
+    ctx.ellipse(lx + 26, SURFACE + 30, 120, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// The depth rail: where the bait hangs, and what lives there. Q/E moves it.
+function drawDepthRail(ctx, state) {
+  const x = W - 58;
+  const top = SURFACE + 26;
+  const bottom = VIEW.floor - 14;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,240,210,0.4)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  ctx.lineTo(x, bottom);
+  ctx.stroke();
+  ctx.font = '700 11px "Avenir Next", system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  DEPTHS.forEach((depth, index) => {
+    const selected = index === state.depthIndex;
+    ctx.fillStyle = selected ? '#ffcf6b' : 'rgba(255,247,232,0.72)';
+    ctx.beginPath();
+    ctx.arc(x, depth.y, selected ? 6 : 4, 0, Math.PI * 2);
+    ctx.fill();
+    if (selected) {
+      ctx.strokeStyle = 'rgba(255,207,107,0.55)';
+      ctx.setLineDash([4, 7]);
+      ctx.beginPath();
+      ctx.moveTo(452, depth.y);
+      ctx.lineTo(x - 10, depth.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillText(depth.label.toUpperCase(), x - 12, depth.y + 4);
+  });
+  ctx.restore();
+}
+
+function drawPaintedAngler(ctx, state) {
+  if (!painted.angler) { drawAngler(ctx, state); return; }
+  const height = 172;
+  const width = height * painted.angler.width / painted.angler.height;
+  const lean = state.phase === 'fighting' ? -0.045
+    : state.phase === 'charging' ? 0.03 : Math.sin(state.time * 1.4) * 0.008;
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,18,8,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(ANGLER_FEET.x, ANGLER_FEET.y + 3, 34, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(ANGLER_FEET.x, ANGLER_FEET.y);
+  ctx.rotate(lean);
+  ctx.drawImage(painted.angler, -width / 2, -height, width, height);
+  ctx.restore();
+}
+
 
 function drawSky(ctx, state, hour) {
   const gradient = ctx.createLinearGradient(0, 0, 0, SURFACE);
@@ -257,6 +419,7 @@ function drawLakeFloor(ctx, state) {
 }
 
 export function drawReeds(ctx, state, foreground) {
+  if (painted.background) return; // the painting already has its reeds
   const clusters = foreground ? [904] : [252, 824];
   for (const baseX of clusters) {
     for (let i = 0; i < 6; i += 1) {
@@ -319,9 +482,9 @@ export function rodTip(state) {
   const bend = state.phase === 'charging' ? state.charge * 0.5
     : state.phase === 'fighting' && state.hooked ? state.hooked.tension * 0.55
       : 0.08;
-  const hand = { x: 148, y: SURFACE - 96 };
+  const hand = painted.background ? { x: 320, y: 186 } : { x: 148, y: SURFACE - 96 };
   const angle = -0.72 + bend * 0.55;
-  const length = 178;
+  const length = painted.background ? 216 : 178;
   return {
     hand,
     tip: { x: hand.x + Math.cos(angle) * length, y: hand.y + Math.sin(angle) * length },
@@ -404,7 +567,7 @@ export function drawRodAndLine(ctx, state) {
   ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(hand.x - 26, hand.y + 20);
+  ctx.moveTo(hand.x - 14, hand.y + 12);
   ctx.quadraticCurveTo(
     lerp(hand.x, tip.x, 0.55),
     lerp(hand.y, tip.y, 0.55) - 14 + bend * 26,
@@ -420,11 +583,11 @@ export function drawRodAndLine(ctx, state) {
   // Reel.
   ctx.fillStyle = '#c8ccd4';
   ctx.beginPath();
-  ctx.arc(hand.x - 6, hand.y + 12, 8, 0, Math.PI * 2);
+  ctx.arc(hand.x - 2, hand.y + 10, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#5a6270';
   ctx.beginPath();
-  ctx.arc(hand.x - 6, hand.y + 12, 3.4, 0, Math.PI * 2);
+  ctx.arc(hand.x - 2, hand.y + 10, 3, 0, Math.PI * 2);
   ctx.fill();
 
   const target = lineTarget(state);
@@ -457,6 +620,25 @@ export function lineTarget(state) {
 export function drawBobber(ctx, state) {
   if (!['waiting', 'nibble', 'bite', 'flying'].includes(state.phase)) return;
   const { x, y } = state.bobber;
+  if (state.phase !== 'flying') {
+    // The bait itself, hanging at the depth the player chose.
+    const depthY = currentDepth(state).y;
+    const sway = Math.sin(state.time * 1.8) * 5;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245,248,255,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 6);
+    ctx.quadraticCurveTo(x + sway * 0.4, (y + depthY) / 2, x + sway, depthY);
+    ctx.stroke();
+    const glowBait = state.baitId === 'grub';
+    if (glowBait) { ctx.shadowColor = 'rgba(140,255,190,0.95)'; ctx.shadowBlur = 16; }
+    ctx.fillStyle = glowBait ? '#b8ffd9' : state.baitId === 'corn' ? '#ffd94d' : '#e8b4a0';
+    ctx.beginPath();
+    ctx.ellipse(x + sway, depthY, 6, 4, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   const dip = state.phase === 'bite' ? 9 : state.phase === 'nibble' ? 3.5 + Math.sin(state.time * 18) * 2 : Math.sin(state.time * 2.6) * 2;
   ctx.save();
   ctx.translate(x, y + dip);

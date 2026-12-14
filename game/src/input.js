@@ -48,6 +48,8 @@ export function createInput(canvas, state, actions) {
     else if (key === 'd' || key === 'arrowright') held.right = true;
     else if (key === '1' || key === '2' || key === '3') actions.spotKey(key);
     else if (key === 'b') actions.cycleBait();
+    else if (key === 'q') actions.changeDepth(-1);
+    else if (key === 'e') actions.changeDepth(1);
     else if (key === 'h') actions.toggleHelp();
     else if (key === 'm') actions.toggleMute();
     else if (key === 'escape') actions.toggleHelp(false);
@@ -59,6 +61,11 @@ export function createInput(canvas, state, actions) {
     else if (key === 'a' || key === 'arrowleft') held.left = false;
     else if (key === 'd' || key === 'arrowright') held.right = false;
   });
+
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    actions.changeDepth(event.deltaY > 0 ? 1 : -1);
+  }, { passive: false });
 
   return held;
 }

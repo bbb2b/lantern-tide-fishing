@@ -1,9 +1,44 @@
-// Drawing fish so each species reads at a glance: body gradient, tail wag,
-// dorsal and pectoral fins, pattern (stripes / spots / glow), eye and gill.
-// Eels get a long ribbon body; catfish get whiskers; pike get a jaw.
+// Fish are hand-painted sprites (see assets.js), bent slice by slice so the
+// tail swims instead of the whole picture sliding. The code-drawn fish at
+// the bottom of this file is only a loading fallback.
+
+import { painted } from './assets.js';
+
+function drawPaintedFish(ctx, fish, time, options) {
+  const image = painted.fish[fish.speciesId];
+  if (!image) return false;
+  const length = (fish.species.length || 110) * (fish.scale || 1) * (options.big || 1);
+  const height = length * image.height / image.width;
+  const wagSpeed = options.struggle ? 11 : 6.5;
+  const amp = options.struggle ? 8 : 4;
+  ctx.save();
+  ctx.translate(fish.x, fish.y);
+  ctx.rotate(options.angle || Math.sin(time * 1.4 + (fish.phase || 0)) * 0.045);
+  // Sprites face left; flip when swimming right.
+  ctx.scale(fish.dir > 0 ? -1 : 1, 1);
+  if (fish.speciesId === 'eel' || fish.species.rarity === 'rare') {
+    ctx.shadowColor = fish.speciesId === 'eel' ? 'rgba(255,190,90,0.85)' : 'rgba(255,215,150,0.55)';
+    ctx.shadowBlur = 18;
+  }
+  const slices = 9;
+  const sliceW = image.width / slices;
+  const drawW = length / slices;
+  for (let i = 0; i < slices; i += 1) {
+    const tailward = i / (slices - 1); // 0 at the head, 1 at the tail
+    const bend = Math.sin(time * wagSpeed + (fish.phase || 0) - tailward * 2.4)
+      * amp * tailward * tailward;
+    ctx.drawImage(
+      image,
+      i * sliceW, 0, sliceW + 1, image.height,
+      -length / 2 + i * drawW, -height / 2 + bend, drawW + 1, height,
+    );
+  }
+  ctx.restore();
+  return true;
+}
 
 export function fishLength(species, scale = 1) {
-  const base = { minnow: 34, perch: 58, carp: 84, trout: 76, koi: 88, catfish: 104, eel: 118, pike: 116 };
+  const base = { minnow: 78, perch: 108, carp: 132, trout: 122, koi: 138, catfish: 148, eel: 156, pike: 164 };
   return (base[speciesKey(species)] || 70) * scale;
 }
 
@@ -12,6 +47,7 @@ function speciesKey(species) {
 }
 
 export function drawFish(ctx, fish, time, options = {}) {
+  if (drawPaintedFish(ctx, fish, time, options)) return;
   const { species } = fish;
   const key = fish.speciesId || speciesKey(species);
   const length = fishLength(species, fish.scale || 1) * (options.big || 1);

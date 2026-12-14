@@ -15,10 +15,11 @@
     <div id="help" class="hidden">
       <h2>How to fish Lantern Tide</h2>
       <p><b>Aim</b> with the mouse. <b>Hold</b> mouse or Space to charge the cast, <b>release</b> to throw.</p>
-      <p>Watch the bobber: small rings are nibbles. When it plunges and <b>!</b> flashes, click or press Space to hook.</p>
+      <p>Watch the bobber: small rings are nibbles. When it plunges and <b>!</b> flashes, click or press Space to hook — hook in the first heartbeat for a <b>perfect hook</b> (+15% value, fish tires faster).</p>
+      <p><b>Q / E</b> or the mouse wheel sets bait depth — shallows, midwater or deep. Species feed at their own depth, so depth is a real choice.</p>
       <p>Reeling: <b>hold</b> to reel, release to give line. Keep tension in the green band.
-         Lean with <b>A / D</b> against the fish's run (the arrow). Red tension snaps the line; slack lets it shake free.</p>
-      <p>Keys <b>1 2 3</b> change spot, <b>B</b> cycles bait, <b>L</b> toggles the log, <b>M</b> mutes, <b>H</b> closes this help.</p>
+         Lean with <b>A / D</b> against the fish's run (the arrow), and ease off when it <b>leaps</b>. Red tension snaps the line; slack lets it shake free. Land fish back to back to build a value <b>combo</b>.</p>
+      <p>Keys <b>1 2 3</b> change spot, <b>B</b> cycles bait, <b>Q/E</b> bait depth, <b>M</b> mutes, <b>H</b> closes this help.</p>
       <p>Spots, weather and the hour change which fish bite. Sell the day's catch, then upgrade rod, reel and line.</p>
       <button id="help-close" type="button">Back to the water</button>
     </div>
@@ -48,6 +49,7 @@
     </section>
     <section id="log-block" aria-label="Catch log">
       <h2>Catch log <span id="log-total"></span></h2>
+      <div id="album" aria-label="Species album"></div>
       <ul id="catch-log"></ul>
     </section>
     <section id="shop" aria-label="Shop">
@@ -59,7 +61,7 @@
       </div>
     </section>
     <footer id="controls-note">
-      Mouse aim · hold &amp; release to cast · click on <b>!</b> to hook · hold to reel · A/D lean · H help
+      Hold &amp; release to cast · <b>Q/E</b> bait depth · click on <b>!</b> to hook · hold to reel · A/D lean · H help
     </footer>
   </aside>
 </main>

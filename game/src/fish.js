@@ -1,7 +1,7 @@
 // Fish population: who lives at a spot, how they drift, and which one
 // decides the bait is worth the risk. Weight and value are rolled at the bite.
 
-import { SPECIES, VIEW, speciesValue } from './config.js';
+import { DEPTHS, SPECIES, VIEW, speciesValue } from './config.js';
 import { clamp, lerp } from './random.js';
 
 let nextFishId = 1;
@@ -21,7 +21,7 @@ export function spawnFish(state, anywhere = false) {
     id: nextFishId++,
     speciesId,
     species,
-    x: anywhere ? state.rng.range(240, VIEW.width - 40) : (fromLeft ? 210 : VIEW.width + 30),
+    x: anywhere ? state.rng.range(300, VIEW.width - 40) : (fromLeft ? 280 : VIEW.width + 30),
     y: clamp(depth + state.rng.range(-34, 34), VIEW.waterline + 46, VIEW.floor - 26),
     dir: fromLeft ? 1 : -1,
     speed: state.rng.range(14, 34) * (1.25 - species.fight * 0.35),
@@ -45,6 +45,13 @@ export function pickSpecies(state) {
   if (bait === 'corn') { weights.carp *= 2.2; weights.koi *= 1.4; }
   if (bait === 'grub') { weights.eel *= 2.4; weights.koi *= 1.6; weights.pike *= 1.3; }
   if (bait === 'lure') { weights.pike *= 2.3; weights.trout *= 1.8; weights.minnow *= 0.25; }
+  // The bait's depth is a real choice: species bite near their favourite
+  // depth and mostly ignore bait hung far from it.
+  const baitPref = DEPTHS[state.depthIndex].pref;
+  for (const [id, species] of Object.entries(SPECIES)) {
+    const gap = species.depthPref - baitPref;
+    weights[id] *= Math.exp(-(gap * gap) / 0.055) + 0.04;
+  }
   return state.rng.weighted(weights);
 }
 
@@ -53,12 +60,16 @@ export function rollCatch(state, speciesId) {
   // Weight skews small; a trophy is a story, not the average.
   const t = Math.pow(state.rng.next(), 1.6);
   const weight = species.size[0] + t * (species.size[1] - species.size[0]);
+  const sizeClass = t > 0.86 ? 'Trophy' : t > 0.62 ? 'Large' : t > 0.32 ? 'Fair' : 'Small';
   return {
     speciesId,
     species,
     name: species.name,
     rarity: species.rarity,
     weight: Math.round(weight * 100) / 100,
+    lengthCm: Math.round(18 + t * 46 + species.fight * 6),
+    sizeClass,
+    trophy: sizeClass === 'Trophy',
     value: speciesValue(species, weight),
   };
 }
@@ -78,7 +89,7 @@ export function updateSchool(state, school, dt) {
     } else {
       fish.x += fish.dir * fish.speed * dt;
       fish.y += Math.sin(fish.phase * 0.7) * 7 * dt;
-      if (fish.x < 196 && fish.dir < 0) fish.dir = 1;
+      if (fish.x < 270 && fish.dir < 0) fish.dir = 1;
       if (fish.x > VIEW.width - 26 && fish.dir > 0) fish.dir = -1;
       fish.y = clamp(fish.y, VIEW.waterline + 40, VIEW.floor - 22);
     }

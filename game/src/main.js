@@ -4,12 +4,13 @@
 // against the arrow. Sell the day, upgrade the tackle, chase the rare ones
 // that only rise at certain hours in certain spots.
 
-import { BAITS, SPECIES, SPOTS, VIEW, WEATHERS, gearPrice, speciesValue } from './config.js';
+import { BAITS, DEPTHS, SPECIES, SPOTS, VIEW, WEATHERS, gearPrice, speciesValue } from './config.js';
 import { clamp, lerp, makeRandom, seedFromLocation } from './random.js';
 import {
-  advanceHour, createState, currentBait, currentHour, questProgress,
+  advanceHour, createState, currentBait, currentDepth, currentHour, questProgress,
   rollQuest, todaysCatch, unsoldValue,
 } from './state.js';
+import { assetsReady } from './assets.js';
 import { nearestCuriousFish, pickSpecies, rollCatch, spawnFish, spawnSchool, updateSchool } from './fish.js';
 import { drawBobber, drawReeds, drawRodAndLine, drawScene, rodTip } from './render-scene.js';
 import { drawFish } from './render-fish.js';
@@ -40,6 +41,7 @@ const held = createInput(canvas, state, {
   release,
   spotKey: (key) => chooseSpot(SPOTS.find((spot) => spot.key === key)),
   cycleBait,
+  changeDepth,
   toggleHelp,
   toggleMute: () => { state.muted = !state.muted; say(state.muted ? 'Sound off.' : 'Sound on.'); },
 });
@@ -49,6 +51,7 @@ function say(message) {
 }
 
 function press() {
+  sounds.unlock(state);
   if (state.helpOpen) return;
   if (state.phase === 'aim') startCharge();
   else if (state.phase === 'bite') hookFish();
@@ -86,7 +89,7 @@ function castReach() {
 }
 
 function landingX() {
-  return 252 + state.charge * (castReach() - 252);
+  return 452 + state.charge * (castReach() - 452);
 }
 
 function castLine() {
@@ -113,13 +116,13 @@ function scheduleBite() {
   if (curious) {
     curious.mood = 'curious';
     curious.targetX = state.bobber.x + state.rng.range(-46, 46);
-    curious.targetY = VIEW.waterline + state.rng.range(56, 120);
+    curious.targetY = currentDepth(state).y + state.rng.range(-24, 24);
   }
 }
 
 function startBite() {
   state.phase = 'bite';
-  state.biteWindow = 0.9;
+  state.biteWindow = 0.95;
   const speciesId = pickSpecies(state);
   state.pendingCatch = rollCatch(state, speciesId);
   const curious = nearestCuriousFish(state, school);
@@ -129,7 +132,7 @@ function startBite() {
     curious.scale = 0.85 + state.pendingCatch.weight / SPECIES[speciesId].size[1] * 0.55;
     curious.mood = 'curious';
     curious.targetX = state.bobber.x;
-    curious.targetY = VIEW.waterline + 64;
+    curious.targetY = currentDepth(state).y;
     state.pendingFish = curious;
   }
   effects.splash(state.bobber.x, VIEW.waterline + 2, 0.8);
@@ -138,6 +141,7 @@ function startBite() {
 }
 
 function hookFish() {
+  const perfect = state.biteWindow > 0.66; // hooked in the first heartbeat
   const fish = state.pendingFish || spawnFish(state);
   school = school.filter((item) => item !== fish);
   fish.mood = 'drift';
@@ -152,7 +156,10 @@ function hookFish() {
     fish,
     catch: caught,
     tension: 0.46,
-    distance: Math.max(120, state.bobber.x - 212),
+    distance: Math.max(120, state.bobber.x - 300),
+    perfect,
+    leapTimer: state.rng.range(1.6, 2.8),
+    leaping: 0,
     stamina: 0.55 + caught.species.fight * 0.75 + caught.weight * 0.35,
     maxStamina: 0.55 + caught.species.fight * 0.75 + caught.weight * 0.35,
     runDir: 1,
@@ -162,12 +169,20 @@ function hookFish() {
     slack: 0,
     reelClickTimer: 0,
   };
+  if (perfect) {
+    state.perfectHooks += 1;
+    state.hooked.stamina *= 0.72;
+    caught.value = Math.round(caught.value * 1.15);
+    effects.sparkle(fish.x, VIEW.waterline - 30, 'rgba(255,215,130,');
+    effects.floater(fish.x, VIEW.waterline - 64, 'PERFECT HOOK +15%', '#ffcf6b', 22);
+    sounds.perfect(state);
+  }
   state.phase = 'fighting';
   state.shake = 5;
   effects.splash(fish.x, VIEW.waterline + 2, 1.2);
   sounds.hook(state);
-  ui.showBanner(`${caught.rarity === 'rare' ? '★ ' : ''}${caught.name} on the line!`, 1.5);
-  say('Hold to reel. Keep tension in the green; lean against the run.');
+  ui.showBanner(`${perfect ? 'Perfect hook! ' : ''}${caught.rarity === 'rare' ? '★ ' : ''}${caught.name} on the line!`, 1.5);
+  say('Hold to reel. Keep tension in the green; lean against the run. Ease off when it leaps.');
 }
 
 function reelInEmpty() {
@@ -180,6 +195,7 @@ function loseFish(reason) {
   const name = state.hooked ? state.hooked.catch.name : 'The fish';
   if (state.hooked) effects.splash(state.hooked.fish.x, VIEW.waterline + 2, 1.3);
   state.hooked = null;
+  state.combo = 0;
   state.phase = 'aim';
   if (reason === 'snap') {
     sounds.snap(state);
@@ -203,6 +219,14 @@ function landFish() {
     hour: currentHour(state).label,
     sold: false,
   };
+  state.combo += 1;
+  state.bestCombo = Math.max(state.bestCombo, state.combo);
+  if (state.combo > 1) entry.value = Math.round(entry.value * (1 + Math.min(state.combo - 1, 5) * 0.06));
+  entry.combo = state.combo;
+  entry.perfect = Boolean(state.hooked.perfect);
+  const previousRecord = state.records[entry.speciesId] || 0;
+  entry.record = entry.weight > previousRecord;
+  if (entry.record) state.records[entry.speciesId] = entry.weight;
   const isNew = !state.collection.has(entry.speciesId);
   state.collection.add(entry.speciesId);
   state.log.push(entry);
@@ -210,13 +234,13 @@ function landFish() {
   state.phase = 'caught';
   state.caughtTimer = 0;
   fish.dir = 1;
-  effects.splash(226, VIEW.waterline + 2, 1.5);
-  effects.sparkle(196, VIEW.waterline - 84, entry.rarity === 'rare' ? 'rgba(255,215,130,' : 'rgba(160,240,220,');
-  effects.floater(210, VIEW.waterline - 150, `+${entry.value}c`, '#ffcf6b', 27);
+  effects.splash(392, VIEW.waterline + 2, 1.5);
+  effects.sparkle(372, VIEW.waterline - 120, entry.rarity === 'rare' ? 'rgba(255,215,130,' : 'rgba(160,240,220,');
+  effects.floater(378, VIEW.waterline - 186, `+${entry.value}c${state.combo > 1 ? ` · combo ×${state.combo}` : ''}`, '#ffcf6b', 25);
   sounds.catchJingle(state, entry.rarity === 'rare');
   ui.showBanner(entry.rarity === 'rare' ? `★ ${entry.name}!` : `${entry.name}!`, 1.8);
   ui.showCatchCard(entry, isNew);
-  say(`${entry.name}, ${entry.weight.toFixed(2)} kg. Sell it at the shop, or cast again.`);
+  say(`${entry.sizeClass || 'Fair'} ${entry.name}, ${entry.weight.toFixed(2)} kg${entry.record ? ' — a new personal record!' : ''} Sell it, or cast again.`);
   if (!state.questDone && questProgress(state) >= state.quest.target) {
     state.questDone = true;
     state.coins += 30;
@@ -257,7 +281,7 @@ function updateFighting(dt) {
   const tired = hooked.stamina <= 0;
 
   if (held.press) {
-    const reelSpeed = (92 + state.gear.reel * 18) * (tired ? 1.7 : 1) * (1.12 - hooked.tension * 0.45);
+    const reelSpeed = (122 + state.gear.reel * 20) * (tired ? 1.7 : 1) * (1.12 - hooked.tension * 0.45);
     hooked.distance -= reelSpeed * dt;
     hooked.tension += dt * (0.5 + caught.species.fight * 0.34 - state.gear.rod * 0.055) * leanFactor;
     hooked.reelClickTimer -= dt;
@@ -280,7 +304,7 @@ function updateFighting(dt) {
   hooked.distance = clamp(hooked.distance, 0, 640);
 
   const inGreen = hooked.tension >= 0.34 && hooked.tension <= 0.82;
-  if (inGreen && held.press) hooked.stamina -= dt * (0.24 + state.gear.reel * 0.035);
+  if (inGreen && held.press) hooked.stamina -= dt * (0.32 + state.gear.reel * 0.04);
   else if (inGreen) hooked.stamina -= dt * 0.045;
   hooked.stamina = Math.max(0, hooked.stamina);
 
@@ -294,11 +318,28 @@ function updateFighting(dt) {
     if (hooked.slack > 1.7) return loseFish('escape');
   } else hooked.slack = Math.max(0, hooked.slack - dt * 2);
 
-  fish.x = 212 + hooked.distance;
+  fish.x = 300 + hooked.distance;
   const depth = lerp(state.spot.depth[0], state.spot.depth[1], fish.species.depthPref);
   const nearSurface = clamp(1 - hooked.distance / 420, 0, 1);
   fish.y = lerp(depth, VIEW.waterline + 58, nearSurface * 0.72)
     + Math.sin(state.time * 7) * (4 + hooked.tension * 7);
+  // The leap: a fighting fish throws itself clear of the water. Reeling
+  // through it spikes tension — ease off until it lands.
+  hooked.leapTimer -= dt;
+  if (hooked.leapTimer <= 0 && hooked.stamina > 0.08) {
+    hooked.leapTimer = state.rng.range(2.2, 3.6);
+    hooked.leaping = 0.72;
+    effects.splash(fish.x, VIEW.waterline + 2, 1.35);
+    sounds.leap(state);
+    say('It leaps! Ease off the reel until it lands.');
+  }
+  if (hooked.leaping > 0) {
+    hooked.leaping -= dt;
+    const leapT = clamp(1 - hooked.leaping / 0.72, 0, 1);
+    fish.y = lerp(fish.y, VIEW.waterline - 74, Math.sin(leapT * Math.PI));
+    if (held.press) hooked.tension = clamp(hooked.tension + dt * 0.55, 0, 1.05);
+    if (hooked.leaping <= 0) effects.splash(fish.x, VIEW.waterline + 2, 1.2);
+  }
   fish.dir = hooked.runDir > 0 ? 1 : -1;
   if (nearSurface > 0.55 && state.rng.chance(dt * 3)) {
     effects.splash(fish.x, VIEW.waterline + 2, 0.55);
@@ -309,6 +350,8 @@ function updateFighting(dt) {
 
 function update(dt) {
   state.time += dt;
+  state.ambientTimer -= dt;
+  if (state.ambientTimer <= 0) { state.ambientTimer = 3.4; sounds.ambient(state); }
   state.shake = Math.max(0, state.shake - dt * 14);
   effects.update(dt);
   ui.tickOverlays();
@@ -347,6 +390,7 @@ function update(dt) {
   } else if (state.phase === 'bite') {
     state.biteWindow -= dt;
     if (state.biteWindow <= 0) {
+      state.combo = 0;
       state.phase = 'aim';
       for (const fish of school) fish.mood = 'drift';
       ui.showBanner('Too slow…', 1.2);
@@ -360,8 +404,8 @@ function update(dt) {
     state.caughtTimer += dt;
     const fish = state.hooked.fish;
     const t = clamp(state.caughtTimer / 0.85, 0, 1);
-    fish.x = lerp(238, 186, t);
-    fish.y = lerp(VIEW.waterline + 40, VIEW.waterline - 92, t) - Math.sin(t * Math.PI) * 46;
+    fish.x = lerp(392, 382, t);
+    fish.y = lerp(VIEW.waterline + 40, VIEW.waterline - 128, t) - Math.sin(t * Math.PI) * 52;
     if (state.caughtTimer > 3.6) backToAim();
   }
 }
@@ -388,6 +432,18 @@ function cycleBait() {
   if (!usable.length) return;
   const index = usable.findIndex((bait) => bait.id === state.baitId);
   chooseBait(usable[(index + 1) % usable.length]);
+}
+
+function changeDepth(step) {
+  const next = clamp(state.depthIndex + step, 0, DEPTHS.length - 1);
+  if (next === state.depthIndex) return;
+  state.depthIndex = next;
+  sounds.depth(state);
+  const depth = currentDepth(state);
+  say(`Bait depth: ${depth.label.toLowerCase()} — ${depth.id === 'deep'
+    ? 'catfish and carp country' : depth.id === 'shallows'
+      ? 'minnows and perch feed here' : 'trout and koi cruise here'}. Q/E or wheel to change.`);
+  ui.refresh(true);
 }
 
 function buyBait(bait) {
@@ -434,6 +490,8 @@ function endDay() {
     best: today.reduce((best, entry) => (!best || entry.value > best.value ? entry : best), null),
     questDone: state.questDone,
     species: state.collection.size,
+    bestCombo: state.bestCombo,
+    perfectHooks: state.perfectHooks,
   };
   state.phase = 'summary';
 }
@@ -462,7 +520,7 @@ function toggleHelp(force) {
 function drawAimGuide() {
   if (state.phase !== 'aim' && state.phase !== 'charging') return;
   const { tip } = rodTip(state);
-  const targetX = state.phase === 'charging' ? landingX() : clamp(state.aimX, 252, castReach());
+  const targetX = state.phase === 'charging' ? landingX() : clamp(state.aimX, 452, castReach());
   ctx.save();
   ctx.strokeStyle = 'rgba(255,240,205,0.5)';
   ctx.setLineDash([3, 9]);
@@ -575,7 +633,7 @@ function drawPlayHud() {
     ctx.font = '24px "Avenir Next", system-ui, sans-serif';
     ctx.fillText(`${s.count} fish caught · ${s.value} coins of fish`, VIEW.width / 2, 286);
     ctx.fillText(s.best ? `Best: ${s.best.name}, ${s.best.weight.toFixed(2)} kg (${s.best.value}c)` : 'Best: the one that got away', VIEW.width / 2, 330);
-    ctx.fillText(`Quest ${s.questDone ? 'complete ✓' : 'unfinished'} · ${s.species}/8 species in the log · ${state.coins} coins in purse`, VIEW.width / 2, 374);
+    ctx.fillText(`Quest ${s.questDone ? 'complete ✓' : 'unfinished'} · ${s.species}/8 species · best combo ×${s.bestCombo || 0} · ${s.perfectHooks || 0} perfect hooks`, VIEW.width / 2, 374);
     ctx.fillStyle = '#57d9c5';
     ctx.font = '700 21px "Avenir Next", system-ui, sans-serif';
     ctx.fillText('Click or press Space for the next dawn', VIEW.width / 2, 446);
@@ -609,7 +667,7 @@ function draw() {
 function stageLog(entries) {
   state.log = entries.map(([speciesId, weight]) => {
     const species = SPECIES[speciesId];
-    const caught = { speciesId, species, name: species.name, rarity: species.rarity, weight };
+    const caught = { speciesId, species, name: species.name, rarity: species.rarity, weight, sizeClass: weight > species.size[1] * 0.8 ? 'Large' : 'Fair', lengthCm: 34 };
     caught.value = speciesValue(species, weight);
     return { ...caught, day: state.day, hour: 'Dusk', sold: false };
   });
@@ -631,71 +689,79 @@ function applyShotScenario(name) {
   state.baitId = 'grub';
   state.baitStock = { worm: 6, corn: 3, grub: 4, lure: 1 };
   state.quest = { kind: 'count', target: 5, label: 'Catch 5 fish' };
+  state.combo = 3;
+  state.bestCombo = 3;
+  state.depthIndex = 2;
   stageLog([['perch', 0.48], ['carp', 0.94], ['trout', 0.71], ['minnow', 0.26]]);
+  state.collection.add('eel');
+  state.collection.add('catfish');
   placeSchool([
-    ['minnow', 420, 408, 1, 1], ['perch', 760, 452, -1, 1.05], ['carp', 660, 586, 1, 1.1],
-    ['eel', 812, 548, -1, 1], ['minnow', 540, 382, -1, 0.9], ['catfish', 470, 632, 1, 1.05],
+    ['minnow', 500, 424, 1, 0.95], ['perch', 742, 462, -1, 0.95], ['carp', 648, 602, 1, 1],
+    ['eel', 768, 552, -1, 0.95], ['minnow', 548, 396, -1, 0.85], ['catfish', 500, 640, 1, 0.95],
   ]);
 
   if (name === 'cover' || name === 'fight') {
     const fish = {
-      id: 99, speciesId: 'koi', species: SPECIES.koi, x: 604, y: 486, dir: -1,
-      scale: 1.3, speed: 20, phase: 1.2, mood: 'drift', targetX: 604, targetY: 486,
+      id: 99, speciesId: 'koi', species: SPECIES.koi, x: 626, y: 512, dir: -1,
+      scale: 1.28, speed: 20, phase: 1.2, mood: 'drift', targetX: 604, targetY: 486,
     };
     const caught = {
-      speciesId: 'koi', species: SPECIES.koi, name: 'Pearl Koi', rarity: 'rare', weight: 1.12, value: 41,
+      speciesId: 'koi', species: SPECIES.koi, name: 'Pearl Koi', rarity: 'rare', weight: 1.12, value: 47, sizeClass: 'Large', lengthCm: 52,
     };
     state.phase = 'fighting';
     state.hooked = {
-      fish, catch: caught, tension: 0.68, distance: 392, stamina: 0.62, maxStamina: 1.45,
-      runDir: 1, runTimer: 9, runStrength: 0.8, danger: 0, slack: 0, reelClickTimer: 0,
+      fish, catch: caught, tension: 0.68, distance: 326, stamina: 0.62, maxStamina: 1.45,
+      runDir: 1, runTimer: 9, runStrength: 0.8, danger: 0, slack: 0, reelClickTimer: 0, perfect: true, leapTimer: 9, leaping: 0,
     };
-    effects.splash(604, VIEW.waterline + 2, 1.25);
-    effects.ripple(604, VIEW.waterline + 3, 1.4);
-    effects.floater(604, 402, '★ rare!', '#ffcf6b', 25);
-    ui.showBanner('★ Pearl Koi on the line!', 30);
+    effects.splash(626, VIEW.waterline + 2, 1.25);
+    effects.ripple(626, VIEW.waterline + 3, 1.4);
+    effects.floater(478, 452, '★ rare · combo ×3', '#ffcf6b', 24);
+    ui.showBanner('Perfect hook! ★ Pearl Koi!', 30);
     say('Hold to reel — tension in the green, lean ← against the run.');
   } else if (name === 'cast') {
     state.phase = 'waiting';
-    state.bobber = { x: 648, y: VIEW.waterline + 2 };
+    state.bobber = { x: 676, y: VIEW.waterline + 2 };
+    state.depthIndex = 1;
     placeSchool([
-      ['koi', 586, 414, 1, 1.2], ['minnow', 452, 396, 1, 1], ['perch', 788, 470, -1, 1.05],
-      ['carp', 690, 590, 1, 1.1], ['eel', 824, 540, -1, 1], ['catfish', 486, 634, 1, 1],
+      ['koi', 596, 486, 1, 1.2], ['minnow', 500, 420, 1, 0.95], ['perch', 756, 472, -1, 0.95],
+      ['carp', 676, 602, 1, 1], ['eel', 782, 554, -1, 0.95], ['catfish', 512, 640, 1, 0.95],
     ]);
     school[0].mood = 'curious';
-    school[0].targetX = 648;
-    school[0].targetY = VIEW.waterline + 84;
+    school[0].targetX = 676;
+    school[0].targetY = 512;
     state.biteTimer = 99;
     state.nibbleTimer = 99;
-    effects.ripple(648, VIEW.waterline + 3, 1.1);
-    effects.ripple(648, VIEW.waterline + 3, 0.7);
+    effects.ripple(676, VIEW.waterline + 3, 1.1);
+    effects.ripple(676, VIEW.waterline + 3, 0.7);
     ui.showBanner('Something circles the bobber…', 30);
-    say('Nibble rings… wait for the plunge, then click to hook.');
+    say('Midwater bait, glow grub on. Nibble rings… wait for the plunge.');
   } else if (name === 'catch') {
     stageLog([['perch', 0.48], ['carp', 0.94], ['trout', 0.71], ['minnow', 0.26], ['koi', 1.12]]);
     const fish = {
-      id: 98, speciesId: 'koi', species: SPECIES.koi, x: 196, y: VIEW.waterline - 104, dir: 1,
-      scale: 1.45, speed: 0, phase: 2, mood: 'drift', targetX: 196, targetY: 214,
+      id: 98, speciesId: 'koi', species: SPECIES.koi, x: 398, y: VIEW.waterline - 126, dir: -1,
+      scale: 1.4, speed: 0, phase: 2, mood: 'drift', targetX: 196, targetY: 214,
     };
     state.phase = 'caught';
     state.caughtTimer = 0.82;
-    state.hooked = { fish, catch: state.log[4], tension: 0.3, distance: 0, stamina: 0, maxStamina: 1 };
+    state.log[4].sizeClass = 'Large'; state.log[4].lengthCm = 52; state.log[4].record = true; state.log[4].combo = 3;
+    state.hooked = { fish, catch: state.log[4], tension: 0.3, distance: 0, stamina: 0, maxStamina: 1, perfect: true };
     state.lastCatch = state.log[4];
-    effects.splash(232, VIEW.waterline + 2, 1.5);
-    effects.sparkle(196, VIEW.waterline - 110);
-    effects.floater(210, VIEW.waterline - 168, `+${state.log[4].value}c`, '#ffcf6b', 28);
+    effects.splash(404, VIEW.waterline + 2, 1.5);
+    effects.sparkle(398, VIEW.waterline - 132);
+    effects.floater(586, VIEW.waterline - 164, `+${state.log[4].value}c · combo ×3`, '#ffcf6b', 25);
     ui.showBanner('★ Pearl Koi!', 30);
     ui.showCatchCard(state.log[4], true);
     state.catchCardUntil = state.time + 30;
-    say('Pearl Koi, 1.12 kg — 5 fish today. Sell at the shop or cast again.');
+    say('Large Pearl Koi, 1.12 kg — a new record, 5 fish today.');
   } else if (name === 'night') {
     state.hourIndex = 3;
     state.weather = WEATHERS[0];
     state.phase = 'aim';
-    state.aimX = 700;
+    state.aimX = 716;
+    state.depthIndex = 2;
     placeSchool([
-      ['eel', 620, 500, 1, 1.25], ['koi', 770, 438, -1, 1.15], ['catfish', 520, 626, 1, 1.1],
-      ['minnow', 430, 402, 1, 1], ['pike', 812, 566, -1, 1.05],
+      ['eel', 636, 528, 1, 1.25], ['koi', 782, 456, -1, 1.12], ['catfish', 540, 638, 1, 1.05],
+      ['minnow', 500, 420, 1, 0.9], ['pike', 806, 584, -1, 1.05],
     ]);
     ui.showBanner('Night at Lantern Cove', 30);
     say('After dark the lantern eel and pearl koi rise to the light. Glow grub ready.');
@@ -721,4 +787,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // A small handle for automated play-testing in a real browser.
-window.__lanternTide = { state, press, release, getSchool: () => school };
+window.__lanternTide = { state, press, release, getSchool: () => school, assetsReady };
